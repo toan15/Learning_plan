@@ -1,0 +1,1 @@
+"""DocuTutor application package."""

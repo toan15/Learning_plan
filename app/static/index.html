@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuTutor — Học chính xác theo tài liệu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-home" class="brand-btn" type="button" title="Về thư viện tài liệu">
+        <span class="brand-logo">DT</span>
+        <span class="brand-name">DocuTutor</span>
+      </button>
+      <span id="topbar-course-badge" class="topbar-badge hidden"></span>
+    </div>
+    <div class="topbar-right">
+      <div id="api-status-pill" class="status-pill status-warn" title="Trạng thái Gemini API">
+        <span class="dot"></span>
+        <span id="api-status-text">Đang kiểm tra API...</span>
+      </div>
+      <button id="btn-toggle-source" class="btn btn-ghost hidden" type="button" title="Ẩn/hiện cột Tài liệu gốc">
+        Tài liệu gốc
+      </button>
+      <button id="btn-theme" class="btn btn-ghost" type="button" title="Đổi giao diện Sáng / Tối">
+        🌙 Tối
+      </button>
+      <button id="btn-open-settings" class="btn btn-secondary" type="button">
+        ⚙️ Cài đặt
+      </button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: LIBRARY & UPLOAD -->
+  <main id="view-library" class="library-view">
+    <section class="hero-card">
+      <div class="hero-copy">
+        <span class="eyebrow">Học tập bám sát tài liệu gốc</span>
+        <h1>Tải tài liệu lên — Nhận lộ trình học &amp; giảng giải có trích dẫn</h1>
+        <p>
+          Hỗ trợ <strong>PDF</strong> (cả PDF scan qua Vision OCR), <strong>Word (.docx)</strong>,
+          <strong>PowerPoint (.pptx)</strong>, <strong>Markdown/Text</strong> và <strong>Hình ảnh</strong>.
+          Mọi luận điểm giảng dạy đều gắn mã đoạn nguồn để kiểm chứng trong 1 lần bấm.
+        </p>
+      </div>
+
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Kéo thả hoặc chọn file để tải lên">
+        <input id="file-input" type="file" accept=".pdf,.docx,.pptx,.md,.txt,.png,.jpg,.jpeg,.webp" hidden />
+        <div class="dropzone-icon">📄</div>
+        <div class="dropzone-title">Kéo thả tài liệu vào đây hoặc bấm để chọn file</div>
+        <div class="dropzone-sub">Tối đa 50MB · Tự động OCR trang scan · Tự động lập lộ trình</div>
+        <button id="btn-choose-file" class="btn btn-primary" type="button">Chọn tài liệu</button>
+      </div>
+    </section>
+
+    <section class="library-list-section">
+      <div class="section-header">
+        <h2>Thư viện tài liệu của bạn</h2>
+        <button id="btn-refresh-docs" class="btn btn-ghost btn-sm" type="button">↻ Làm mới</button>
+      </div>
+      <div id="documents-grid" class="documents-grid"></div>
+    </section>
+  </main>
+
+  <!-- VIEW 2: 3-COLUMN LEARNING WORKSPACE -->
+  <main id="view-workspace" class="workspace-view hidden">
+    <!-- Left Column: Syllabus -->
+    <aside class="pane pane-syllabus" id="pane-syllabus">
+      <div class="pane-header">
+        <button id="btn-back-library" class="btn btn-ghost btn-sm" type="button">← Thư viện</button>
+        <div class="progress-summary">
+          <span id="course-progress-label">0/0 bài</span>
+          <div class="progress-bar">
+            <div id="course-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-meta-box">
+        <h2 id="course-title">Đang tải lộ trình...</h2>
+        <p id="course-overview" class="muted small"></p>
+      </div>
+      <nav id="syllabus-tree" class="syllabus-tree" aria-label="Lộ trình bài học"></nav>
+    </aside>
+
+    <!-- Center Column: Lesson Studio -->
+    <section class="pane pane-lesson" id="pane-lesson">
+      <div id="lesson-empty-state" class="empty-state">
+        <p>Chọn một bài học ở cột bên trái để bắt đầu.</p>
+      </div>
+
+      <div id="lesson-container" class="lesson-container hidden">
+        <div class="lesson-toolbar">
+          <div class="lesson-breadcrumb">
+            <span id="lesson-module-badge" class="badge"></span>
+            <span id="lesson-status-badge" class="badge badge-neutral"></span>
+          </div>
+          <div class="lesson-controls">
+            <label class="style-select-wrap">
+              <span class="small muted">Phong cách:</span>
+              <select id="select-teaching-style" class="select-input">
+                <option value="basic">Dễ hiểu (Cơ bản)</option>
+                <option value="academic">Chuẩn học thuật</option>
+                <option value="exam_prep">Ôn thi nhanh</option>
+              </select>
+            </label>
+            <button id="btn-regenerate-lesson" class="btn btn-secondary btn-sm" type="button">
+              ↻ Giảng lại
+            </button>
+            <button id="btn-toggle-complete" class="btn btn-primary btn-sm" type="button">
+              ✓ Đánh dấu hoàn thành
+            </button>
+          </div>
+        </div>
+
+        <header class="lesson-header">
+          <h1 id="lesson-title"></h1>
+          <p id="lesson-goal" class="lesson-goal"></p>
+          <div id="lesson-assigned-sources" class="assigned-sources"></div>
+        </header>
+
+        <div id="lesson-loading" class="lesson-loading hidden">
+          <div class="spinner"></div>
+          <div>
+            <strong>Đang biên soạn bài giảng bám sát tài liệu gốc...</strong>
+            <p class="muted small">AI chỉ đọc đúng các đoạn nguồn của bài học và gắn trích dẫn đối chiếu.</p>
+          </div>
+        </div>
+
+        <div id="lesson-error" class="alert alert-error hidden"></div>
+
+        <article id="lesson-body" class="lesson-body hidden"></article>
+
+        <!-- Inline Q&A -->
+        <section id="lesson-qa-section" class="qa-section hidden">
+          <div class="qa-header">
+            <h3>💬 Hỏi thêm gia sư về bài học này</h3>
+            <span class="small muted">Chỉ trả lời dựa trên tài liệu gốc và có trích dẫn</span>
+          </div>
+          <div id="qa-messages" class="qa-messages"></div>
+          <form id="qa-form" class="qa-form">
+            <input
+              id="qa-input"
+              type="text"
+              class="text-input"
+              placeholder="Đặt câu hỏi về khái niệm, công thức hoặc ví dụ trong tài liệu..."
+              maxlength="2000"
+              required
+            />
+            <button id="btn-qa-send" class="btn btn-primary" type="submit">Hỏi</button>
+          </form>
+        </section>
+
+        <div class="lesson-footer-nav">
+          <button id="btn-prev-lesson" class="btn btn-ghost" type="button">← Bài trước</button>
+          <button id="btn-next-lesson" class="btn btn-secondary" type="button">Bài tiếp theo →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Source Inspector -->
+    <aside class="pane pane-source" id="pane-source">
+      <div class="pane-header source-header">
+        <div>
+          <h3>📑 Tài liệu gốc</h3>
+          <span id="source-count-label" class="small muted">0 đoạn nguồn</span>
+        </div>
+        <div class="source-filter-pills">
+          <button id="filter-lesson-segments" class="pill-btn active" type="button">Của bài này</button>
+          <button id="filter-all-segments" class="pill-btn" type="button">Toàn tài liệu</button>
+        </div>
+      </div>
+      <div class="source-search-wrap">
+        <input id="source-search-input" type="search" class="text-input" placeholder="Tìm từ khóa hoặc mã S# trong tài liệu gốc..." />
+      </div>
+      <div id="source-segments-list" class="source-segments-list"></div>
+    </aside>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title">⚙️ Cài đặt AI &amp; Giảng dạy</h2>
+        <button id="btn-close-settings" class="btn btn-ghost btn-sm" type="button">✕</button>
+      </div>
+      <form id="settings-form" class="modal-body">
+        <div class="form-group">
+          <label for="input-api-key">Gemini API Key</label>
+          <input id="input-api-key" type="password" class="text-input" placeholder="Nhập AIza... (để trống nếu giữ key hiện tại)" autocomplete="off" />
+          <div id="current-key-hint" class="small muted"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="select-model">Model Gemini</label>
+            <select id="select-model" class="select-input">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Nhanh, tiết kiệm)</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro (Phân tích sâu)</option>
+              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="select-default-style">Phong cách mặc định</label>
+            <select id="select-default-style" class="select-input">
+              <option value="basic">Dễ hiểu (Cơ bản)</option>
+              <option value="academic">Chuẩn học thuật</option>
+              <option value="exam_prep">Ôn thi nhanh</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="select-default-lang">Ngôn ngữ giảng dạy</label>
+          <select id="select-default-lang" class="select-input">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+
+        <div id="settings-test-result" class="alert hidden"></div>
+
+        <div class="modal-actions">
+          <button id="btn-test-gemini" class="btn btn-secondary" type="button">Kiểm tra kết nối</button>
+          <button id="btn-save-settings" class="btn btn-primary" type="submit">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@14.1.2/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.7/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
